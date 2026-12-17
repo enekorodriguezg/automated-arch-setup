@@ -37,16 +37,15 @@ El script **no** instala Arch. Antes tiene que estar hecho lo siguiente:
    ```bash
    nmcli device wifi connect "NOMBRE_RED" password "CONTRASEÑA"
    ```
-5. `git` y `github-cli` instalados, con sesión iniciada en GitHub, porque el repositorio es privado:
+5. `git` instalado:
    ```bash
-   sudo pacman -S git github-cli
-   gh auth login
+   sudo pacman -S git
    ```
 
 ## Cómo ejecutarlo
 
 ```bash
-gh repo clone arch-setup ~/arch-setup
+git clone https://github.com/TU_USUARIO/arch-setup ~/arch-setup
 cd ~/arch-setup
 chmod +x setup.sh
 ./setup.sh
