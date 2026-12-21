@@ -48,3 +48,11 @@ fi
 # ---------- paquetes AUR
 aur brave-bin visual-studio-code-bin
 
+# ----------- instalación 43PR
+DOTFILES_DIR="$HOME/.dotfiles"
+DOTFILES_URL="https://github.com/43PR/dotfiles"
+
+if [[ ! -d "$DOTFILES_DIR/.git" ]]; then
+  git clone "$DOTFILES_URL" "$DOTFILES_DIR"
+fi
+
