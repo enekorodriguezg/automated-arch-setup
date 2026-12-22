@@ -48,11 +48,50 @@ fi
 # ---------- paquetes AUR
 aur brave-bin visual-studio-code-bin
 
-# ----------- instalación 43PR
+# ----------- clonar repositorio dotfiles
 DOTFILES_DIR="$HOME/.dotfiles"
 DOTFILES_URL="https://github.com/43PR/dotfiles"
 
-if [[ ! -d "$DOTFILES_DIR/.git" ]]; then
-  git clone "$DOTFILES_URL" "$DOTFILES_DIR"
-fi
+[[ -d "$DOTFILES_DIR/.git" ]] git clone "$DOTFILES_URL" "$DOTFILES_DIR"
 
+# ----------- teclado español
+sed -i 's/kb_layout = "us"/kb_layout = "es"/' "$DOTFILES_DIR/.config/hypr/hyprland.lua"
+grep -q 'kb_layout = "es"' "$DOTFILES_DIR/.config/hypr/hyprland.lua" || { echo "No se pudo cambiar el teclado."; exit 1; }
+
+# ----------- instalar 43PR/dotfiles
+(cd "$DOTFILES_DIR" && ./install.sh --no-reboot) || echo "El instalador de 43PR terminó con errores. Revisa los logs y vuelve a ejecutar el script de instalación si es necesario."
+
+#----------- zram
+sudo tee /etc/systemd/zram-generator.conf >/dev/null <<'EOF'
+[zram0]
+zram-size = min(ram/2, 8192)
+compression-algorithm = zstd
+EOF
+sudo systemctl daemon-reload
+sudo systemctl start systemd-zram-setup@zram0.service
+
+#----------- teclado del sistema
+sudo localectl set-keymap es
+sudo localectl set-x11-keymap es
+
+#----------- error de zsh al cambiar de directorio
+mkdir -p "$HOME/.local/share/zsh"
+
+#---------- spotify nativo en wayland (para que no se vea borroso)
+mkdir -p "$HOME/.config
+cat > "$HOME/.config/spotify-launcher.conf" <<'EOF'
+[spotify]
+extra-arguments = ["--enable-features=UseOzonePlatform", "--ozone-platform=wayland"]
+EOF
+
+#----------- apps siempre opacas
+RULES="$HOME/.config/hypr/rules.lua"
+if [[ -f "$RULES" ]] && ! grep -q "apps_opacas" "$RULES"; then
+  cat >> "$RULES" <<'EOF'
+
+  -- apps-opacas
+hl.window_rule({ name = "vscode-opaco", match = { class = "^(code|code-url-handler|com\\.microsoft\\.VSCode)$" }, opacity = "1.0 override" })
+hl.window_rule({ name = "spotify-opaco", match = { class = "^[Ss]potify$" }, opacity = "1.0 override" })
+hl.window_rule({ name = "brave-opaco", match = { class = "^brave-browser$" }, opacity = "1.0 override" })
+EOF
+fi
