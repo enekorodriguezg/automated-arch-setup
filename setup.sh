@@ -95,3 +95,76 @@ hl.window_rule({ name = "spotify-opaco", match = { class = "^[Ss]potify$" }, opa
 hl.window_rule({ name = "brave-opaco", match = { class = "^brave-browser$" }, opacity = "1.0 override" })
 EOF
 fi
+
+#----------- servicios
+sudo systemctl enable NetworkManaker.service
+sudo systemctl enable --now docker.socket
+sudo systemctl enable --now cronie.service
+sudo usermod -aG docker "$USER"
+
+#---------- aliases
+mkdir -p "$(dirname "$ALIASES_FILE")"
+cat > "$ALIASES_FILE" <<'EOF'
+alias ..='cd ..'
+alias cat='/usr/bin/bat'
+EOF
+
+if ! grep -q "zsh/aliases.zsh" ."$HOME/.zshrc"; then
+  echo '[[ -f ~/.config/zsh/aliases.zsh ]] && source ~/.config/zsh/aliases.zsh' >>"$HOME/.zshrc"
+fi
+
+#---------- NvChad
+if [[ ! -d "$HOME/.config/nvim" ]]; then
+  git clone --depth 1 https://github.com/NvChad/starter "$HOME/.config/nvim"
+  rm -rf "$HOME/.config/nvim/.git"
+  timeout 600 nvim --headless "+Lazy! sync" +qa || echo "Los plugins de NvChad no terminaron. Se completarán al abrir nvim."
+fi
+
+#---------- fondo propio
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STATE_JSON="${XDG_STATE_HOME:-$HOME/.local/state}/43pr/state.json"
+
+MY_WALL="$(find "SCRIPT_DIR/wallpaper" -maxdepth 1 -type f -iname '*.{jpg,jpeg,png,webp}' 2>/dev/null | shuf -n1 | sort | head -n1 || true)"
+if [[ -n "$MY_WALL" ]]; then
+  mkdir -p "$HOME/Pictures/Wallpapers"
+  cp "$MY_WALL" "$HOME/Pictures/Wallpapers/"
+  python3 "$HOME/.config/43pr/bin/theme.py" wallpaper "$HOME/Pictures/Wallpapers/$(basename "$MY_WALL")" </dev/null || echo "No se pudo aplicar tu fondo. Elígelo con Super+W"
+fi
+
+
+#---------- SDDM
+THEME="forest"
+tmp="$(mktemp -d)"
+git clone --depth 1 https://github.com/Darkkal44/qylock "$tmp/qylock"
+T="$tmp/qylock/themes/$THEME"
+
+wall="$(python3 -c 'import json;sys; print(json.load(open(sys.argv[1])).get("wallpaper",""))' "$STATE_JSON" 2>/dev/null || true)"
+if [[ -f "$wall" ]]; then
+  magick "${wall}[0]" -quality 95 "$T/fondo.jpg"
+  python3 - "$T/Main.qml" <<'EOF'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+a = s.index("    MediaPlayer {")
+b = s.index("\n", s.index("VideoOutput { id: bgVideo"))
+s = s[:a] + "    Image { id: bgVideo; anchors.fill: parent; source: config.background; fillMode: Image.PreserveAspectCrop; smooth: true; z: -500 }" + s[b:]
+open(p, "w").write(s)
+EOF
+    grep -q 'Image { id: bgVideo' "$T/Main.qml" || { echo "No pude parchear el tema."; exit 1; }
+    sed -i 's/^background=.*/background=fondo.jpg/; s/^type=.*/type=image/' "$T/theme.conf"
+    rm -f "$T/bg.mp4"
+else
+    echo "No encuentro el fondo actual; el tema se queda con su vídeo."
+fi
+
+sudo rm -rf "/usr/share/sddm/themes/$THEME"
+sudo cp -r "$T" "/usr/share/sddm/themes/$THEME"
+rm -rf "$tmp"
+
+sudo mkdir -p /etc/sddm.conf.d
+printf '[Theme]\nCurrent=%s\n' "$THEME" | sudo tee /etc/sddm.conf.d/theme.conf >/dev/null
+sudo systemctl enable sddm.service&
+
+
+
+echo "Instalación completada. Reinicia el sistema para aplicar todos los cambios."
