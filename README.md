@@ -51,7 +51,7 @@ El script **no** instala Arch ni configura GRUB. Antes tiene que estar hecho lo 
 ## Cómo ejecutarlo
 
 ```bash
-git clone https://github.com/TU_USUARIO/arch-setup ~/arch-setup
+git clone https://github.com/enekorodriguezg/arch-setup ~/arch-setup
 cd ~/arch-setup
 chmod +x setup.sh
 ./setup.sh
